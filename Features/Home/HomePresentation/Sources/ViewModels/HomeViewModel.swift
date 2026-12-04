@@ -17,6 +17,9 @@ public final class HomeViewModel: ObservableObject {
     @Published private(set) var movies: [PopularMovieEntity] = []
     @Published private(set) var people: [PopularPeopleEntity] = []
     @Published private(set) var tvs: [PopularTVEntity] = []
+    @Published private(set) var moviesLoadMoreFailed = false
+    @Published private(set) var peopleLoadMoreFailed = false
+    @Published private(set) var tvsLoadMoreFailed = false
     @Published var errorMessage: String?
 
     private let moviesUsecase: any PagingUseCase<PopularMovieEntity>
@@ -52,6 +55,18 @@ public final class HomeViewModel: ObservableObject {
             .receive(on: DispatchQueue.main)
             .sink { [weak self] in self?.tvs = $0 }
             .store(in: &cancellables)
+
+        self.moviesUsecase.loadMoreFailurePublisher
+            .receive(on: DispatchQueue.main)
+            .assign(to: &$moviesLoadMoreFailed)
+
+        self.peopleUsecase.loadMoreFailurePublisher
+            .receive(on: DispatchQueue.main)
+            .assign(to: &$peopleLoadMoreFailed)
+
+        self.tvsUsecase.loadMoreFailurePublisher
+            .receive(on: DispatchQueue.main)
+            .assign(to: &$tvsLoadMoreFailed)
     }
 
     func firstLoad() async {
@@ -97,6 +112,18 @@ public final class HomeViewModel: ObservableObject {
             }
             return false
         }
+    }
+
+    func retryMovies() async {
+        await moviesUsecase.retryLoadMore()
+    }
+
+    func retryPeople() async {
+        await peopleUsecase.retryLoadMore()
+    }
+
+    func retryTVs() async {
+        await tvsUsecase.retryLoadMore()
     }
 
     func onMovieAppear(_ item: PopularMovieEntity) async {

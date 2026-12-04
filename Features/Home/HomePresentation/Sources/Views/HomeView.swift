@@ -29,7 +29,10 @@ public struct HomeView: View {
             VStack(alignment: .leading, spacing: 24) {
                 SectionView<PopularMovieEntity>(
                     title: L10n.Home.sectionMovies,
-                    items: viewModel.movies
+                    items: viewModel.movies,
+                    onRetry: viewModel.moviesLoadMoreFailed ? {
+                        Task { await viewModel.retryMovies() }
+                    } : nil
                 ) { item in
                     Task { await viewModel.onMovieAppear(item) }
                 } onItemTap: { item in
@@ -38,7 +41,10 @@ public struct HomeView: View {
 
                 SectionView<PopularPeopleEntity>(
                     title: L10n.Home.sectionPeople,
-                    items: viewModel.people
+                    items: viewModel.people,
+                    onRetry: viewModel.peopleLoadMoreFailed ? {
+                        Task { await viewModel.retryPeople() }
+                    } : nil
                 ) { item in
                     Task { await viewModel.onPeopleAppear(item) }
                 } onItemTap: { item in
@@ -47,7 +53,10 @@ public struct HomeView: View {
 
                 SectionView<PopularTVEntity>(
                     title: L10n.Home.sectionTvs,
-                    items: viewModel.tvs
+                    items: viewModel.tvs,
+                    onRetry: viewModel.tvsLoadMoreFailed ? {
+                        Task { await viewModel.retryTVs() }
+                    } : nil
                 ) { item in
                     Task { await viewModel.onTVAppear(item) }
                 } onItemTap: { item in

@@ -16,7 +16,9 @@ public protocol PagingUseCase<Entity>: AnyObject {
     var hasNext: Bool { get }
 
     var itemsPublisher: AnyPublisher<[Entity], Never> { get }
+    var loadMoreFailurePublisher: AnyPublisher<Bool, Never> { get }
 
     func loadFirst() async throws
     func loadMoreIfNeeded(currentItem: Entity, threshold: Int) async
+    func retryLoadMore() async
 }
