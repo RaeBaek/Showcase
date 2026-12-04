@@ -21,6 +21,12 @@ final class MockPagingUseCase<Entity: Identifiable>: PagingUseCase where Entity.
     // Publisher
     var itemsPublisher: AnyPublisher<[Entity], Never> { subject.eraseToAnyPublisher() }
 
+    var loadMoreFailurePublisher: AnyPublisher<Bool, Never> {
+        Just(false).eraseToAnyPublisher()
+    }
+
+    func retryLoadMore() async {}
+
     // MARK: - 테스트를 위한 클로저
     /// 'loadFirst()'가 호출되면 호출 / 성공, 실패 시뮬레이션 동작
     var onLoadFirst: (() async throws -> Void)?

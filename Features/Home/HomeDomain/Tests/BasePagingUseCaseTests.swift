@@ -208,7 +208,6 @@ final class BasePagingUseCaseTests: XCTestCase {
     /// isLoading 가드, 동시 요청 중 오직 한 건만 처리 가능한지 테스트
     @MainActor
     func test_isLoadingGuards_concurrentLoadMore_requestOnlyOnce() async throws {
-        // given: slow fetch to simulate overlap
         let p1 = PopularPage<DummyEntity>(
             items: (1...10).map { .init(id: $0, name: "\($0)") },
             page: 1,
@@ -221,31 +220,77 @@ final class BasePagingUseCaseTests: XCTestCase {
             totalPages: 3,
             totalResults: 30
         )
-        let counter = Counter()
-        let uc = makeUseCase(
-            pages: [1: p1, 2: p2],
-            fetchDelayNanos: 3,
-            callCounter: counter
-        )
+        var requestedPages: [Int] = []
+        let (started, markStarted) = AsyncStream<Void>.makeStream()
+        let (release, finishResponse) = AsyncStream<Void>.makeStream()
+        let uc = MockPagingUseCase<DummyEntity>(fetch: { input in
+            requestedPages.append(input.page)
+            switch input.page {
+            case 1:
+                return p1
+            case 2:
+                if requestedPages == [1, 2] {
+                    markStarted.finish()
+                    var gate = release.makeAsyncIterator()
+                    _ = await gate.next()
+                }
+                return p2
+            default:
+                throw URLError(.badServerResponse)
+            }
+        })
 
         try await uc.loadFirst()
         let trigger = p1.items[p1.items.count - 3]
-
-        // when: fire two loadMore calls concurrently
-        /// 두 Task를 동시에 요청하기 위한 withTaskGroup
-        await withTaskGroup(of: Void.self) { group in
-            group.addTask {
-                await uc.loadMoreIfNeeded(currentItem: trigger, threshold: 3)
-            }
-            group.addTask {
-                await uc.loadMoreIfNeeded(currentItem: trigger, threshold: 3)
-            }
+        let firstLoadMore = Task {
+            await uc.loadMoreIfNeeded(currentItem: trigger, threshold: 3)
         }
+        var requestStarted = started.makeAsyncIterator()
+        _ = await requestStarted.next()
 
-        // then: fetch should be called only once due to isLoading guard
-        XCTAssertEqual(counter.value, 2)
+        await uc.loadMoreIfNeeded(currentItem: trigger, threshold: 3)
+        XCTAssertEqual(requestedPages, [1, 2])
+        XCTAssertEqual(uc.page, 1)
+
+        finishResponse.finish()
+        await firstLoadMore.value
         XCTAssertEqual(uc.page, 2)
-        XCTAssertEqual(uc.items.count, 20)
+        XCTAssertEqual(uc.items, p1.items + p2.items)
+    }
+
+    @MainActor
+    func test_retryLoadMore_requestsFailedPageAndPreservesItems() async throws {
+        let firstItem = DummyEntity(id: 1, name: "1")
+        let newItem = DummyEntity(id: 2, name: "2")
+        var requestedPages: [Int] = []
+        let uc = MockPagingUseCase<DummyEntity>(fetch: { input in
+            requestedPages.append(input.page)
+            switch requestedPages {
+            case [1]:
+                return PopularPage(items: [firstItem], page: 1, totalPages: 2, totalResults: 2)
+            case [1, 2]:
+                throw URLError(.notConnectedToInternet)
+            case [1, 2, 2]:
+                return PopularPage(items: [newItem], page: 2, totalPages: 2, totalResults: 2)
+            default:
+                throw URLError(.badServerResponse)
+            }
+        })
+
+        try await uc.loadFirst()
+        await uc.loadMoreIfNeeded(currentItem: firstItem)
+        XCTAssertTrue(uc.hasLoadMoreFailure)
+        XCTAssertEqual(uc.items, [firstItem])
+        XCTAssertEqual(uc.page, 1)
+
+        await uc.loadMoreIfNeeded(currentItem: firstItem)
+        XCTAssertEqual(requestedPages, [1, 2])
+
+        await uc.retryLoadMore()
+        XCTAssertEqual(requestedPages, [1, 2, 2])
+        XCTAssertFalse(uc.hasLoadMoreFailure)
+        XCTAssertEqual(uc.items, [firstItem, newItem])
+        XCTAssertEqual(uc.page, 2)
     }
 
     /// 다음 페이지가 없을 때 다음 페이지가 요청되지 않는지 테스트

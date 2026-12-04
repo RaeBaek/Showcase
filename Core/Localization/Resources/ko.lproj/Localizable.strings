@@ -11,6 +11,7 @@
 "home_section_movies" = "영화";
 "home_section_people" = "인물";
 "home_section_tvs" = "TV 시리즈";
+"home_load_more_failed" = "항목을 더 불러오지 못했어요.";
 
 // MARK: - 영화/TV 상세 화면 (공통)
 "detail_play" = "재생";

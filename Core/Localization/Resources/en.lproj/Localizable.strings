@@ -11,6 +11,7 @@
 "home_section_movies" = "Movies";
 "home_section_people" = "People";
 "home_section_tvs" = "TV Series";
+"home_load_more_failed" = "Could not load more items.";
 
 // MARK: - 영화/TV 상세 화면 (공통)
 "detail_play" = "Play";
