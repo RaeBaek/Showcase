@@ -20,6 +20,7 @@ public class BasePagingUseCase<T: Identifiable>: PagingUseCase where T.ID == Int
     }
 
     @Published public private(set) var items: [T] = []
+    @Published public private(set) var hasLoadMoreFailure = false
     public private(set) var page = 0
     public private(set) var totalPages = Int.max
     public private(set) var isLoading = false
@@ -29,19 +30,29 @@ public class BasePagingUseCase<T: Identifiable>: PagingUseCase where T.ID == Int
 
     public var itemsPublisher: AnyPublisher<[T], Never> { $items.eraseToAnyPublisher() }
 
+    public var loadMoreFailurePublisher: AnyPublisher<Bool, Never> {
+        $hasLoadMoreFailure.removeDuplicates().eraseToAnyPublisher()
+    }
+
     public func loadFirst() async throws {
         items.removeAll()
         page = 0
         totalPages = Int.max
         lastRequested = 0
+        hasLoadMoreFailure = false
         try await load(next: 1)
     }
 
     public func loadMoreIfNeeded(currentItem: T, threshold: Int = 5) async {
-        guard !isLoading, hasNext else { return }
+        guard !isLoading, !hasLoadMoreFailure, hasNext else { return }
         guard let idx = items.firstIndex(where: { $0.id == currentItem.id }),
               idx >= max(0, items.count - threshold) else { return }
 
+        await loadSafely(next: page + 1)
+    }
+
+    public func retryLoadMore() async {
+        guard hasLoadMoreFailure else { return }
         await loadSafely(next: page + 1)
     }
 
@@ -54,11 +65,16 @@ public class BasePagingUseCase<T: Identifiable>: PagingUseCase where T.ID == Int
 
         do {
             let newPage = try await fetch(makeParams(page: next))
+            try Task.checkCancellation()
             items = (items + newPage.items).uniqued(by: \.id)
             page = newPage.page
             totalPages = newPage.totalPages
+            hasLoadMoreFailure = false
         } catch {
             lastRequested = page
+            if !Task.isCancelled && !(error is CancellationError) {
+                hasLoadMoreFailure = true
+            }
         }
     }
 

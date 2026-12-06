@@ -11,6 +11,7 @@
 "home_section_movies" = "ムービー";
 "home_section_people" = "人物";
 "home_section_tvs" = "TV シリーズ";
+"home_load_more_failed" = "項目を追加で読み込めませんでした。";
 
 // MARK: - 영화/TV 상세 화면 (공통)
 "detail_play" = "再生";

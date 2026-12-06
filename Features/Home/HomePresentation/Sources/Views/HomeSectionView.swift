@@ -7,11 +7,13 @@
 
 import SwiftUI
 import HomeDomain
+import Localization
 import Kingfisher
 
 struct SectionView<T: HomeDisplayable>: View {
     let title: String
     let items: [T]
+    let onRetry: (() -> Void)?
     let onItemAppear: ((T) -> Void)?
     let onItemTap: ((T) -> Void)?
 
@@ -63,6 +65,15 @@ struct SectionView<T: HomeDisplayable>: View {
                     }
                 }
                 .padding(.trailing, 16)
+            }
+            if let onRetry {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(L10n.Home.loadMoreFailed)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                    Button(L10n.Error.errorRetry, action: onRetry)
+                        .font(.footnote)
+                }
             }
         }
     }

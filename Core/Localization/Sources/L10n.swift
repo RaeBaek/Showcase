@@ -31,6 +31,7 @@ public enum L10n {
         public static var sectionMovies: String { L10n.tr("home_section_movies") }
         public static var sectionPeople: String { L10n.tr("home_section_people") }
         public static var sectionTvs: String { L10n.tr("home_section_tvs") }
+        public static var loadMoreFailed: String { L10n.tr("home_load_more_failed") }
     }
 
     public enum MovieTVDetail {
