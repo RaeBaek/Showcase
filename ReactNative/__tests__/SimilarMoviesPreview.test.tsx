@@ -103,3 +103,16 @@ test('keeps the current list on failure and appends the new movie after retrying
   expect(screen.getByText(nextMovie.title)).toBeOnTheScreen();
   expect(screen.queryByRole('button', {name: '다시 시도'})).toBeNull();
 });
+
+test('passes the selected movie ID and current request ID to iOS', async () => {
+  const user = userEvent.setup();
+  const {loadNextPage, selectMovie} = NativeModules.SimilarMoviesNavigation;
+  loadNextPage.mockResolvedValueOnce(nextPage);
+  const {reachListEnd} = await renderPreview(true);
+  await reachListEnd();
+
+  await user.press(screen.getByRole('button', {name: nextMovie.title}));
+
+  expect(selectMovie).toHaveBeenCalledTimes(1);
+  expect(selectMovie).toHaveBeenCalledWith(String(nextMovie.id), requestID);
+});
