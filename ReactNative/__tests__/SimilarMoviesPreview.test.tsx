@@ -48,11 +48,13 @@ async function renderPreview(hasMore: boolean) {
     />,
   );
 
-  async function reachListEnd() {
+  async function reachListEnd(times = 1) {
     // Jest has no native scroll layout to trigger FlatList's end callback.
     const list: FlatList<typeof firstMovie> = renderList.mock.contexts[0];
     await act(() => {
-      list.props.onEndReached!({distanceFromEnd: 0});
+      for (let trigger = 0; trigger < times; trigger += 1) {
+        list.props.onEndReached!({distanceFromEnd: 0});
+      }
     });
   }
 
@@ -78,6 +80,33 @@ test('requests the next page at the list end and appends the new movie', async (
   const [firstRow, nextRow] = screen.getAllByRole('button');
   expect(firstRow).toHaveTextContent(firstMovie.title);
   expect(nextRow).toHaveTextContent(nextMovie.title);
+});
+
+test('ignores repeated list-end events while a page request is in flight', async () => {
+  let resolveNextPage!: (result: typeof nextPage) => void;
+  const pendingPage = new Promise<typeof nextPage>(resolve => {
+    resolveNextPage = resolve;
+  });
+  const {loadNextPage} = NativeModules.SimilarMoviesNavigation;
+  loadNextPage.mockReturnValue(pendingPage);
+  const {reachListEnd} = await renderPreview(true);
+
+  await reachListEnd(2);
+
+  expect(loadNextPage).toHaveBeenCalledTimes(1);
+  expect(loadNextPage).toHaveBeenCalledWith(requestID);
+  expect(screen.queryByText(nextMovie.title)).toBeNull();
+
+  await act(async () => {
+    resolveNextPage(nextPage);
+    await pendingPage;
+  });
+
+  const rows = screen.getAllByRole('button');
+  expect(rows).toHaveLength(2);
+  expect(rows[0]).toHaveTextContent(firstMovie.title);
+  expect(rows[1]).toHaveTextContent(nextMovie.title);
+  expect(loadNextPage).toHaveBeenCalledTimes(1);
 });
 
 test('keeps the current list on failure and appends the new movie after retrying', async () => {
