@@ -14,13 +14,16 @@ import HomeDomain
 public struct HomeView: View {
     @StateObject private var viewModel: HomeViewModel
     @State private var retryCount = 0
+    private let onBrowseMovies: (([PopularMovieEntity]) -> Void)?
     private let onNavigate: (Route) -> Void
 
     public init(
         viewModel: HomeViewModel,
+        onBrowseMovies: (([PopularMovieEntity]) -> Void)? = nil,
         onNavigate: @escaping (Route) -> Void
     ) {
         _viewModel = StateObject(wrappedValue: viewModel)
+        self.onBrowseMovies = onBrowseMovies
         self.onNavigate = onNavigate
     }
 
@@ -32,7 +35,8 @@ public struct HomeView: View {
                     items: viewModel.movies,
                     onRetry: viewModel.moviesLoadMoreFailed ? {
                         Task { await viewModel.retryMovies() }
-                    } : nil
+                    } : nil,
+                    headerAction: movieSectionAction
                 ) { item in
                     Task { await viewModel.onMovieAppear(item) }
                 } onItemTap: { item in
@@ -91,5 +95,10 @@ public struct HomeView: View {
         } message: {
             Text(viewModel.errorMessage ?? "")
         }
+    }
+
+    private var movieSectionAction: (title: String, action: () -> Void)? {
+        guard let onBrowseMovies, !viewModel.movies.isEmpty else { return nil }
+        return ("영화 목록 보기", { onBrowseMovies(viewModel.movies) })
     }
 }
