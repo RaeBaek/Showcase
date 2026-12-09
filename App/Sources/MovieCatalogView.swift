@@ -9,18 +9,10 @@ import HomeDomain
 import NavigationInterface
 
 struct MovieCatalogFilters {
-    enum SortOrder: String, CaseIterable {
+    enum SortOrder: String {
         case original
         case releaseDate
         case rating
-
-        var title: String {
-            switch self {
-            case .original: "기본순"
-            case .releaseDate: "최신순"
-            case .rating: "평점순"
-            }
-        }
     }
 
     var sortOrder: SortOrder = .original
@@ -43,6 +35,7 @@ struct MovieCatalogFilters {
 struct MovieCatalogView: View {
     let movies: [PopularMovieEntity]
     @State private var filters = MovieCatalogFilters()
+    @State private var showsFilterEditor = false
 
     var body: some View {
         let visibleMovies = filters.apply(to: movies)
@@ -64,18 +57,21 @@ struct MovieCatalogView: View {
         .navigationTitle("영화 목록")
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                Menu("정렬·필터") {
-                    Picker("정렬", selection: $filters.sortOrder) {
-                        ForEach(MovieCatalogFilters.SortOrder.allCases, id: \.self) { order in
-                            Text(order.title).tag(order)
-                        }
-                    }
-                    Picker("평점", selection: $filters.ratedSevenOrHigher) {
-                        Text("전체").tag(false)
-                        Text("평점 7 이상").tag(true)
-                    }
+                Button("정렬·필터") {
+                    showsFilterEditor = true
                 }
             }
+        }
+        .sheet(isPresented: $showsFilterEditor) {
+            ReactNativeSurface(
+                moduleName: "MovieFiltersEditor",
+                initialProperties: [
+                    "sortOrder": filters.sortOrder.rawValue,
+                    "ratedSevenOrHigher": filters.ratedSevenOrHigher
+                ]
+            )
+            .presentationDragIndicator(.visible)
+            .presentationBackground(Color(white: 22.0 / 255.0))
         }
     }
 
