@@ -10,6 +10,7 @@ import SwiftUI
 import NavigationInterface
 import NetworkLive
 
+import HomeDomain
 import HomePresentation
 import DetailDomain
 import DetailPresentation
@@ -19,17 +20,26 @@ import StreamingPresentation
 struct ShowcaseApp: App {
     @StateObject private var navigator = AppNavigator()
     private let container = DIContainer(httpClient: TMDBClient())
+    @State private var catalogMovies: [PopularMovieEntity] = []
     @State private var similarMoviesPreview: SimilarMoviesReactNativePreview.Request?
     @State private var selectedSimilarMovieID: Int32?
 
     var body: some Scene {
         WindowGroup {
             NavigationStack(path: $navigator.path) {
-                HomeView(viewModel: container.makeHomeViewModel()) { item in
+                HomeView(
+                    viewModel: container.makeHomeViewModel(),
+                    onBrowseMovies: { movies in
+                        catalogMovies = movies
+                        navigator.push(.movieCatalog)
+                    }
+                ) { item in
                     navigator.push(item)
                 }
                 .navigationDestination(for: Route.self) { route in
                     switch route {
+                    case .movieCatalog:
+                        MovieCatalogView(movies: catalogMovies)
                     case .movieDetail(let id):
                         MovieDetailView(
                             viewModel: container.makeMovieDetailViewModel(id: id),

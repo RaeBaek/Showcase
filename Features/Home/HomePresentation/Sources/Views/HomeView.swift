@@ -14,29 +14,40 @@ import HomeDomain
 public struct HomeView: View {
     @StateObject private var viewModel: HomeViewModel
     @State private var retryCount = 0
+    private let onBrowseMovies: (([PopularMovieEntity]) -> Void)?
     private let onNavigate: (Route) -> Void
 
     public init(
         viewModel: HomeViewModel,
+        onBrowseMovies: (([PopularMovieEntity]) -> Void)? = nil,
         onNavigate: @escaping (Route) -> Void
     ) {
         _viewModel = StateObject(wrappedValue: viewModel)
+        self.onBrowseMovies = onBrowseMovies
         self.onNavigate = onNavigate
     }
 
     public var body: some View {
         ScrollView(.vertical, showsIndicators: false) {
             VStack(alignment: .leading, spacing: 24) {
-                SectionView<PopularMovieEntity>(
-                    title: L10n.Home.sectionMovies,
-                    items: viewModel.movies,
-                    onRetry: viewModel.moviesLoadMoreFailed ? {
-                        Task { await viewModel.retryMovies() }
-                    } : nil
-                ) { item in
-                    Task { await viewModel.onMovieAppear(item) }
-                } onItemTap: { item in
-                    onNavigate(.movieDetail(id: Int32(item.id)))
+                VStack(alignment: .leading, spacing: 8) {
+                    SectionView<PopularMovieEntity>(
+                        title: L10n.Home.sectionMovies,
+                        items: viewModel.movies,
+                        onRetry: viewModel.moviesLoadMoreFailed ? {
+                            Task { await viewModel.retryMovies() }
+                        } : nil
+                    ) { item in
+                        Task { await viewModel.onMovieAppear(item) }
+                    } onItemTap: { item in
+                        onNavigate(.movieDetail(id: Int32(item.id)))
+                    }
+
+                    if let onBrowseMovies, !viewModel.movies.isEmpty {
+                        Button("영화 목록 보기") {
+                            onBrowseMovies(viewModel.movies)
+                        }
+                    }
                 }
 
                 SectionView<PopularPeopleEntity>(
