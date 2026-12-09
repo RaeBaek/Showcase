@@ -14,13 +14,22 @@ struct SectionView<T: HomeDisplayable>: View {
     let title: String
     let items: [T]
     let onRetry: (() -> Void)?
+    var headerAction: (title: String, action: () -> Void)? = nil
     let onItemAppear: ((T) -> Void)?
     let onItemTap: ((T) -> Void)?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(title)
-                .font(.title3.bold())
+            HStack(alignment: .firstTextBaseline) {
+                Text(title)
+                    .font(.title3.bold())
+                if let headerAction {
+                    Spacer()
+                    Button(headerAction.title, action: headerAction.action)
+                        .font(.subheadline)
+                        .tint(.white)
+                }
+            }
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(spacing: 12) {
                     ForEach(items) { item in

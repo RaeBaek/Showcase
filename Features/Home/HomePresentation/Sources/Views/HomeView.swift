@@ -30,24 +30,17 @@ public struct HomeView: View {
     public var body: some View {
         ScrollView(.vertical, showsIndicators: false) {
             VStack(alignment: .leading, spacing: 24) {
-                VStack(alignment: .leading, spacing: 8) {
-                    SectionView<PopularMovieEntity>(
-                        title: L10n.Home.sectionMovies,
-                        items: viewModel.movies,
-                        onRetry: viewModel.moviesLoadMoreFailed ? {
-                            Task { await viewModel.retryMovies() }
-                        } : nil
-                    ) { item in
-                        Task { await viewModel.onMovieAppear(item) }
-                    } onItemTap: { item in
-                        onNavigate(.movieDetail(id: Int32(item.id)))
-                    }
-
-                    if let onBrowseMovies, !viewModel.movies.isEmpty {
-                        Button("영화 목록 보기") {
-                            onBrowseMovies(viewModel.movies)
-                        }
-                    }
+                SectionView<PopularMovieEntity>(
+                    title: L10n.Home.sectionMovies,
+                    items: viewModel.movies,
+                    onRetry: viewModel.moviesLoadMoreFailed ? {
+                        Task { await viewModel.retryMovies() }
+                    } : nil,
+                    headerAction: movieSectionAction
+                ) { item in
+                    Task { await viewModel.onMovieAppear(item) }
+                } onItemTap: { item in
+                    onNavigate(.movieDetail(id: Int32(item.id)))
                 }
 
                 SectionView<PopularPeopleEntity>(
@@ -102,5 +95,10 @@ public struct HomeView: View {
         } message: {
             Text(viewModel.errorMessage ?? "")
         }
+    }
+
+    private var movieSectionAction: (title: String, action: () -> Void)? {
+        guard let onBrowseMovies, !viewModel.movies.isEmpty else { return nil }
+        return ("영화 목록 보기", { onBrowseMovies(viewModel.movies) })
     }
 }

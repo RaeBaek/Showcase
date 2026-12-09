@@ -1,9 +1,17 @@
 import React, {useState} from 'react';
-import {Pressable, ScrollView, StyleSheet, Text, View} from 'react-native';
+import {
+  NativeModules,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 
 type SortOrder = 'original' | 'releaseDate' | 'rating';
 
 type Props = {
+  requestID: string;
   sortOrder: SortOrder;
   ratedSevenOrHigher: boolean;
 };
@@ -25,6 +33,7 @@ const ratingOptions: Option<boolean>[] = [
 ];
 
 export default function MovieFiltersEditor({
+  requestID,
   sortOrder: initialSortOrder,
   ratedSevenOrHigher: initialRatedSevenOrHigher,
 }: Props) {
@@ -53,6 +62,26 @@ export default function MovieFiltersEditor({
         selection={ratedSevenOrHigher}
         onSelect={setRatedSevenOrHigher}
       />
+      <View style={styles.actions}>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => NativeModules.MovieFiltersEditorBridge.cancel(requestID)}
+          style={styles.action}>
+          <Text style={styles.optionLabel}>취소</Text>
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() =>
+            NativeModules.MovieFiltersEditorBridge.applyFilters(
+              requestID,
+              sortOrder,
+              ratedSevenOrHigher,
+            )
+          }
+          style={[styles.action, styles.applyAction]}>
+          <Text style={styles.optionLabel}>적용</Text>
+        </Pressable>
+      </View>
     </ScrollView>
   );
 }
@@ -131,5 +160,21 @@ const styles = StyleSheet.create({
   optionLabel: {
     color: '#ffffff',
     fontSize: 16,
+  },
+  actions: {
+    flexDirection: 'row',
+    gap: 12,
+  },
+  action: {
+    flex: 1,
+    minHeight: 48,
+    padding: 12,
+    borderRadius: 8,
+    backgroundColor: '#242424',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  applyAction: {
+    backgroundColor: '#2955a3',
   },
 });

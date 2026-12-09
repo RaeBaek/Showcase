@@ -33,9 +33,14 @@ struct MovieCatalogFilters {
 }
 
 struct MovieCatalogView: View {
+    private struct FilterEditorSession: Identifiable {
+        let id = UUID()
+        let filters: MovieCatalogFilters
+    }
+
     let movies: [PopularMovieEntity]
     @State private var filters = MovieCatalogFilters()
-    @State private var showsFilterEditor = false
+    @State private var filterEditorSession: FilterEditorSession?
 
     var body: some View {
         let visibleMovies = filters.apply(to: movies)
@@ -58,21 +63,43 @@ struct MovieCatalogView: View {
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button("정렬·필터") {
-                    showsFilterEditor = true
+                    filterEditorSession = FilterEditorSession(filters: filters)
                 }
             }
         }
-        .sheet(isPresented: $showsFilterEditor) {
+        .sheet(item: $filterEditorSession) { session in
             ReactNativeSurface(
                 moduleName: "MovieFiltersEditor",
                 initialProperties: [
-                    "sortOrder": filters.sortOrder.rawValue,
-                    "ratedSevenOrHigher": filters.ratedSevenOrHigher
+                    "requestID": session.id.uuidString,
+                    "sortOrder": session.filters.sortOrder.rawValue,
+                    "ratedSevenOrHigher": session.filters.ratedSevenOrHigher
                 ]
             )
             .presentationDragIndicator(.visible)
             .presentationBackground(Color(white: 22.0 / 255.0))
         }
+        .onReceive(NotificationCenter.default.publisher(for: .init("ShowcaseMovieFiltersEditorFinished"))) { notification in
+            finishFilterEditing(notification)
+        }
+    }
+
+    private func finishFilterEditing(_ notification: Notification) {
+        guard let session = filterEditorSession,
+              notification.object as? String == session.id.uuidString else { return }
+
+        if let result = notification.userInfo {
+            guard let rawSortOrder = result["sortOrder"] as? String,
+                  let sortOrder = MovieCatalogFilters.SortOrder(rawValue: rawSortOrder),
+                  let ratedSevenOrHigher = result["ratedSevenOrHigher"] as? Bool else { return }
+
+            filters = MovieCatalogFilters(
+                sortOrder: sortOrder,
+                ratedSevenOrHigher: ratedSevenOrHigher
+            )
+        }
+
+        filterEditorSession = nil
     }
 
     private func movieRow(_ movie: PopularMovieEntity) -> some View {
